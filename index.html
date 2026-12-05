@@ -4481,6 +4481,8 @@ function lifeTick(dt, t) {
 
 // ---------- Draghi dell'orbita: passano intorno alla torre e ogni tanto sputano fuoco (solo scenografia) ----------
 const dragons = [], fireP = [];
+// fuoco in stile cartoon: colori pieni a scatti (giallo, arancio, rosso) e alla fine uno sbuffo di fumo grigio
+const FIRE_MATS = [0xfff3a0, 0xffc21f, 0xff7a1a, 0xe8401c, 0x5b5560].map(c => new THREE.MeshBasicMaterial({ color: c }));
 const DR_SEG = 14, DR_GAP = 1.35;
 (function buildDragons() {
   const wingGeo = (sx) => {
@@ -4500,7 +4502,7 @@ const DR_SEG = 14, DR_GAP = 1.35;
       const eg = glow(0xffd23a, 0.9, 0.8); eg.position.copy(eye.position); head.add(eg);
       const nos = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.1), mat("#1a1010")); nos.position.set(sx * 0.3, 0.1, 2.3); head.add(nos);
     }
-    const mouthGlow = glow(0xff8a2a, 3.5, 0); mouthGlow.position.set(0, -0.35, 2.4); head.add(mouthGlow);
+    const mouthGlow = glow(0xff8a2a, 2.2, 0); mouthGlow.position.set(0, -0.35, 2.4); head.add(mouthGlow);
     scene.add(head);
     const segs = [];
     for (let i = 0; i < DR_SEG; i++) {
@@ -4515,13 +4517,15 @@ const DR_SEG = 14, DR_GAP = 1.35;
     [head, ...segs].forEach(o => { outlineAll(o, 0.08, 0.2); o.visible = false; });
     dragons.push({ head, segs, wings, mouthGlow, hist: [], a: k * 2.1, sp: (k % 2 ? -1 : 1) * (0.11 + k * 0.02), r0: 58 + k * 12, ph: k * 1.7, fireT: 3 + k * 2.5, fire: 0, on: false, scale: 1.5 + k * 0.15 });
   });
-  for (let i = 0; i < 120; i++) {
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xffb030, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const puff = new THREE.IcosahedronGeometry(0.5, 0);
+  for (let i = 0; i < 90; i++) {
+    const sp = new THREE.Mesh(puff, FIRE_MATS[0]);
+    const ol = new THREE.Mesh(puff, OUTLINE_MAT); ol.scale.setScalar(1.16); sp.add(ol);
     sp.visible = false; scene.add(sp);
-    fireP.push({ sp, v: new THREE.Vector3(), life: 0, max: 1 });
+    fireP.push({ sp, v: new THREE.Vector3(), life: 0, max: 1, spin: new THREE.Vector3(), big: 1 });
   }
 })();
-const drTmp = new THREE.Vector3(), drFwd = new THREE.Vector3(), fireCol = new THREE.Color(), FIRE_A = new THREE.Color(0xfff0a0), FIRE_B = new THREE.Color(0xff6a1a), FIRE_C = new THREE.Color(0x6a1010);
+const drTmp = new THREE.Vector3(), drFwd = new THREE.Vector3();
 let fireIdx = 0, roarT = 0;
 function dragonTick(dt, t) {
   const cy = camera.position.y, y0 = zoneY[3], y1 = zoneY[4];
@@ -4560,28 +4564,34 @@ function dragonTick(dt, t) {
     }
     if (d.fire > 0) {
       d.fire -= dt;
-      d.mouthGlow.material.opacity = 0.9;
+      d.mouthGlow.material.opacity = 0.35;
       drFwd.set(0, -0.08, 1).applyQuaternion(d.head.quaternion).normalize();
-      for (let n = 0; n < 4; n++) {
+      d.puffT = (d.puffT || 0) - dt;
+      while (d.puffT <= 0) {
+        d.puffT += 0.035;
         const fp = fireP[fireIdx++ % fireP.length];
-        fp.sp.position.set(0, -0.35, 2.5); d.head.localToWorld(fp.sp.position);
-        fp.v.copy(drFwd).multiplyScalar(22 + Math.random() * 8);
-        fp.v.x += (Math.random() - 0.5) * 6; fp.v.y += (Math.random() - 0.5) * 6; fp.v.z += (Math.random() - 0.5) * 6;
-        fp.life = fp.max = 0.55 + Math.random() * 0.35; fp.sp.visible = true;
+        fp.sp.position.set(0, -0.35, 2.4); d.head.localToWorld(fp.sp.position);
+        fp.v.copy(drFwd).multiplyScalar(17 + Math.random() * 6);
+        fp.v.x += (Math.random() - 0.5) * 3.5; fp.v.y += (Math.random() - 0.5) * 3.5; fp.v.z += (Math.random() - 0.5) * 3.5;
+        fp.life = fp.max = 0.7 + Math.random() * 0.3; fp.big = d.scale * (0.9 + Math.random() * 0.5);
+        fp.spin.set(Math.random() * 6 - 3, Math.random() * 6 - 3, Math.random() * 6 - 3);
+        fp.sp.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        fp.sp.visible = true;
       }
     } else d.mouthGlow.material.opacity = Math.max(0, d.mouthGlow.material.opacity - dt * 3);
   });
-  // particelle del fuoco: da giallo a arancio a rosso scuro, sempre più grandi e trasparenti
+  // sbuffi di fuoco: si gonfiano di colpo, cambiano colore a scatti e si sgonfiano; gli ultimi diventano fumo che sale
   for (const fp of fireP) {
     if (fp.life <= 0) continue;
     fp.life -= dt;
-    if (fp.life <= 0) { fp.sp.visible = false; fp.sp.material.opacity = 0; continue; }
+    if (fp.life <= 0) { fp.sp.visible = false; continue; }
     const k = 1 - fp.life / fp.max;
-    fp.sp.position.addScaledVector(fp.v, dt); fp.v.multiplyScalar(1 - dt * 1.8); fp.v.y += dt * 4;
-    fireCol.copy(FIRE_A).lerp(FIRE_B, Math.min(1, k * 2)); if (k > 0.5) fireCol.lerp(FIRE_C, (k - 0.5) * 2);
-    fp.sp.material.color.copy(fireCol);
-    fp.sp.material.opacity = (1 - k) * 0.95;
-    const sc = 1.2 + k * 5.5; fp.sp.scale.set(sc, sc, 1);
+    fp.sp.position.addScaledVector(fp.v, dt);
+    fp.v.multiplyScalar(1 - dt * (k > 0.7 ? 4 : 1.6)); fp.v.y += dt * (k > 0.7 ? 7 : 2);
+    fp.sp.rotation.x += fp.spin.x * dt; fp.sp.rotation.y += fp.spin.y * dt; fp.sp.rotation.z += fp.spin.z * dt;
+    fp.sp.material = FIRE_MATS[k < 0.15 ? 0 : k < 0.35 ? 1 : k < 0.55 ? 2 : k < 0.72 ? 3 : 4];
+    const grow = k < 0.2 ? 0.6 + k * 4 : k < 0.72 ? 1.4 + (k - 0.2) * 1.5 : 2.2 * (1 - (k - 0.72) / 0.28) + 0.2;
+    fp.sp.scale.setScalar(grow * fp.big);
   }
 }
 
