@@ -600,6 +600,7 @@ const EN = {
 const tn = s => (s in EN ? EN[s] : s); // nomi: traduce solo se è un testo del gioco, non un nome scritto dal giocatore
 const EN_PAT = [
   [/^(.+) vi ha riportati su$/, (m, a) => `${tn(a)} brought you both back up`],
+  [/^(.+) ha scelto di tornare su: alla fine tornate insieme dove eravate\.$/, (m, a) => `${tn(a)} chose to go back up: when it ends you both return to where you were.`],
   [/^Ricompensa tra (\d+) s$/, (m, a) => `Reward in ${a} s`],
   [/^Zona (\d) di (\d)$/, (m, a, b) => `Zone ${a} of ${b}`],
   [/^Zona (\d) di (\d) · (.+)$/, (m, a, b, c) => `Zone ${a} of ${b} · ${c}`],
@@ -1183,7 +1184,8 @@ function addPlat(o) {
       const gap = inChal ? rr(1.6, 2.4) : rr(1.0, 2.3 + t * 0.5);
       const dist = prevAlong + gap + along;
       const x = px + dx * dist, z = pz + dz * dist;
-      const top = prevTop + (isGoal ? 1 : prev.bouncy ? rr(1.4, 2.3) : inChal ? rr(0.5, 1.0) : rr(0.35, 1.15));
+      // la vetta è a quota esatta; le ultime piattaforme restano sotto, così l'ultimo salto è normale
+      const top = isGoal ? TARGET : Math.min(TARGET - 0.4, prevTop + (prev.bouncy ? rr(1.4, 2.3) : inChal ? rr(0.5, 1.0) : rr(0.35, 1.15)));
       const cand = { x, y: top - hy, z, bx: x, bz: z, hx, hy, hz, kind, zone, checkpoint: isCP, goal: isGoal, dir: d };
       if (preMove) cand.move = Object.assign({ axis: Math.abs(dx) > Math.abs(dz) ? "z" : "x" }, preMove);
       const n = conflicts(cand, prev, near);
@@ -2733,14 +2735,15 @@ function tug() {
   });
 }
 
-let simT = 0;
+let simT = 0, simOff = 0; // simOff: differenza dall'orologio dell'host, così le piattaforme si muovono uguali su tutti i PC
+const worldT = () => simT + simOff;
 const specials = [];
 function movePlatforms(h) {
   simT += h;
   if (!specials.length) platforms.forEach(pl => { if (pl.blink || pl.sink || pl.belt || pl.vent) specials.push(pl); });
   for (const pl of specials) {
     if (pl.blink) {
-      const ph = (simT + pl.blink.ph) % BLINK_T, on = ph < BLINK_ON;
+      const ph = ((worldT() + pl.blink.ph) % BLINK_T + BLINK_T) % BLINK_T, on = ph < BLINK_ON;
       // si riaccende solo se nessuno ci sta dentro
       if (on && pl.off && !P.some(p => p.active && Math.abs(p.pos.x - pl.x) < HW + pl.hx && Math.abs(p.pos.y - pl.y) < HH + pl.hy && Math.abs(p.pos.z - pl.z) < HW + pl.hz)) pl.off = false;
       else if (!on) pl.off = true;
@@ -2754,13 +2757,13 @@ function movePlatforms(h) {
       if (pl.sink.d !== d0) { pl.y = pl.by - pl.sink.d; pl.mesh.position.y = pl.y; }
     }
     if (pl.vent) {
-      const ph = (simT + pl.vent.ph) % VENT_T;
+      const ph = ((worldT() + pl.vent.ph) % VENT_T + VENT_T) % VENT_T;
       pl.vent.fire = ph < 0.3; pl.vent.warn = ph > VENT_T - 0.9;
     }
   }
   for (const pl of platforms) {
     if (!pl.move) continue;
-    const off = Math.sin(simT * pl.move.spd + pl.move.ph) * pl.move.amp;
+    const off = Math.sin(worldT() * pl.move.spd + pl.move.ph) * pl.move.amp;
     const nx = pl.move.axis === "x" ? pl.bx + off : pl.bx, nz = pl.move.axis === "z" ? pl.bz + off : pl.bz;
     pl.dx = nx - pl.x; pl.dz = nz - pl.z; pl.x = nx; pl.z = nz;
     pl.mesh.position.set(pl.x, pl.y, pl.z);
@@ -2918,6 +2921,28 @@ function commercialBreak(next) {
   const fin = () => { if (done) return; done = true; try { if (ac) ac.resume(); } catch (e) {} next(); };
   try { Promise.resolve(S.commercialBreak(() => { try { if (ac) ac.suspend(); } catch (e) {} })).then(fin, fin); } catch (e) { fin(); }
 }
+// il compagno online ha scelto di tornare su con la pubblicità: la vedo anch'io, poi ci riporta su insieme
+function partnerAd() {
+  if (rescue.busy || state === "ad") return;
+  hideRescue();
+  rescue.busy = true; releaseAll();
+  wasLocked = false; if (document.pointerLockElement) document.exitPointerLock();
+  state = "ad"; overlay.classList.remove("menu"); overlay.hidden = false; $("banner").classList.remove("show");
+  sdkGameplay();
+  try { if (ac) ac.suspend(); } catch (e) {}
+  const S = window.PokiSDK;
+  let p;
+  if (S && typeof S.commercialBreak === "function") {
+    card.innerHTML = `<div class="eyebrow">${CHAIN_SVG}<span>Pubblicità</span></div><h1>Pubblicità in corso…</h1><p class="lead">${esc(partnerName())} ha scelto di tornare su: alla fine tornate insieme dove eravate.</p>`;
+    p = Promise.resolve(S.commercialBreak()).catch(() => {});
+  } else p = showRewardedAd();
+  p.then(() => {
+    try { if (ac) ac.resume(); } catch (e) {}
+    rescue.busy = false;
+    if (state !== "ad") return;
+    state = "play"; overlay.hidden = true; canvas.focus(); requestLock();
+  });
+}
 function acceptRescue() {
   if (!rescue.on || rescue.busy || state !== "play") return;
   const spot = rescue.spot;
@@ -2925,6 +2950,7 @@ function acceptRescue() {
   releaseAll();
   wasLocked = false; if (document.pointerLockElement) document.exitPointerLock();
   state = "ad"; overlay.classList.remove("menu"); overlay.hidden = false; $("banner").classList.remove("show");
+  if (mode === "online") { net.ad = [(net.ad[0] | 0) + 1]; sendPresence(true); } // anche il compagno guarda la pubblicità
   sdkGameplay();
   try { if (ac) ac.suspend(); } catch (e) {}
   showRewardedAd().then(ok => {
@@ -3876,8 +3902,8 @@ function saveSession() {
 function clearSession() { try { localStorage.removeItem(SESSION_KEY); } catch (e) {} }
 let hostRope = null, sessT = 0;
 let room = null, roomCode = "", role = "", partner = null, partnerSeen = false, offPeers = null, sendT = 0;
-const net = { r: "", n: "", ph: "lobby", hd: 0, et: 0, run: 0, rs: 0, tug: [0, 0, 0], rb: [0, 0, 0, 0], cp: 0, f: 0, s: null };
-const seen = { run: null, rs: null, tug: null, rb: null };
+const net = { r: "", n: "", ph: "lobby", hd: 0, et: 0, run: 0, rs: 0, tug: [0, 0, 0], rb: [0, 0, 0, 0], ad: [0], tt: null, cp: 0, f: 0, s: null };
+const seen = { run: null, rs: null, tug: null, rb: null, ad: null };
 
 async function openRoom(code, r, resume, attempt = 0) {
   overlay.classList.remove("menu"); card.innerHTML = `<h1>Online</h1><div class="status"><span class="dot wait"></span>${resume ? "Rientro nella" : "Collegamento alla"} stanza ${esc(code)}…</div>`;
@@ -3896,8 +3922,8 @@ async function openRoom(code, r, resume, attempt = 0) {
     return;
   }
   roomCode = code; role = r; partner = null; partnerSeen = false;
-  Object.assign(net, { r, n: myName, ph: "lobby", hd: hardcore ? 1 : 0, run: 0, rs: 0, tug: [0, 0, 0], rb: [0, 0, 0, 0], cp: 0, f: 0, s: null });
-  seen.run = seen.rs = seen.tug = seen.rb = null;
+  Object.assign(net, { r, n: myName, ph: "lobby", hd: hardcore ? 1 : 0, run: 0, rs: 0, tug: [0, 0, 0], rb: [0, 0, 0, 0], ad: [0], tt: null, cp: 0, f: 0, s: null });
+  seen.run = seen.rs = seen.tug = seen.rb = seen.ad = null; simOff = 0;
   setMode("online", r === "h" ? 0 : 1);
   sendPresence(true);
   offPeers = room.onPeers(onPeers, () => { toast("Connessione alla stanza persa"); });
@@ -3925,9 +3951,12 @@ function leaveRoom(clear = true) {
 function sendPresence(force) {
   if (!room) return;
   const p = P[me];
-  net.s = state === "play" || state === "pause" || isWon()
+  net.s = state === "play" || state === "pause" || state === "ad" || isWon()
     ? [p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z, p.yaw].map(v => Math.round(v * 100) / 100).concat(p.grounded && p.ground ? platforms.indexOf(p.ground) : -1)
     : null;
+  // chi sta su una piattaforma mobile manda anche la posizione rispetto a lei
+  if (net.s && p.grounded && p.ground && p.ground.move) net.s.push(Math.round((p.pos.x - p.ground.x) * 100) / 100, Math.round((p.pos.z - p.ground.z) * 100) / 100);
+  net.tt = role === "h" ? Math.round(simT * 1000) / 1000 : null;
   net.cp = platforms.indexOf(lastCP); net.f = falls;
   net.st = stars3.map(st => st.taken ? 1 : 0).join("");
   net.lk = P[me].look ? lookArr(P[me].look) : null;
@@ -3941,7 +3970,7 @@ function onPeers(ch) {
   const found = ch.peers.find(x => !x.sameTab && x.presence && x.presence.inc && x.presence.inc.r && x.presence.inc.r !== role);
   const had = !!partner;
   partner = found ? found.presence.inc : null;
-  if (partner && !had) { seen.run = seen.rs = seen.tug = seen.rb = null; }
+  if (partner && !had) { seen.run = seen.rs = seen.tug = seen.rb = seen.ad = null; }
   if (partner) applyPartner(partner, !had);
   else if (had) partnerLeft();
   // la sala d'attesa si ridisegna solo quando cambia lo stato, altrimenti i pulsanti non si riescono a cliccare
@@ -3973,6 +4002,14 @@ function applyPartner(pk, fresh) {
     if (state === "play" || state === "pause") { respawn(false); toast("Ritorno al checkpoint"); }
   }
   // il compagno ha guardato la pubblicità: si torna insieme dove eravate
+  // l'ospite allinea il suo orologio delle piattaforme a quello dell'host
+  if (role === "g" && typeof pk.tt === "number" && isFinite(pk.tt)) {
+    const want = pk.tt + 0.06 - simT;
+    if (Math.abs(want - simOff) > 0.3) simOff = want; else simOff += (want - simOff) * 0.15;
+  }
+  // il compagno ha scelto di guardare la pubblicità per tornare su: la guardo anch'io
+  const adc = Array.isArray(pk.ad) ? pk.ad[0] | 0 : 0;
+  if (seen.ad === null) seen.ad = adc; else if (adc > seen.ad) { seen.ad = adc; if (state === "play" || state === "pause") partnerAd(); }
   const rb = Array.isArray(pk.rb) && pk.rb.length === 4 && pk.rb.every(v => typeof v === "number" && isFinite(v)) ? pk.rb : null;
   if (rb) { if (seen.rb === null) seen.rb = rb[0]; else if (rb[0] > seen.rb) {
     seen.rb = rb[0]; const pl = platforms[rb[1] | 0];
@@ -4668,6 +4705,8 @@ function updateRemote(dt) {
   const gi = s[7] | 0;
   const wasG = o.grounded;
   o.ground = gi >= 0 ? platforms[gi] || null : null;
+  // sopra una piattaforma mobile: lo metto dove sta su quella piattaforma qui, non dove era sul suo schermo
+  if (o.ground && o.ground.move && s.length >= 10) { o.pos.x = o.ground.x + s[8]; o.pos.z = o.ground.z + s[9]; o.pos.y += (s[1] - o.pos.y) * Math.min(1, dt * 18); }
   o.grounded = !!o.ground;
   if (!wasG && o.grounded && s[4] <= 0) o.squash = 0.8;
 }
