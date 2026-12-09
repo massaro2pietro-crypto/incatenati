@@ -49,6 +49,21 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(-
 #rescue{position:fixed;left:50%;bottom:calc(64px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 18px;
   width:min(560px,calc(100vw - 32px));padding:14px 16px 16px;border-radius:12px;background:rgba(13,16,32,.92);border:1px solid rgba(255,207,90,.5);box-shadow:0 10px 30px rgba(0,0,0,.45);overflow:hidden;animation:rsIn .25s ease-out}
 @keyframes rsIn{from{opacity:0;transform:translate(-50%,12px)}}
+#tut{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:6;width:min(400px,calc(100vw - 32px));
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px;display:grid;gap:6px;backdrop-filter:blur(6px);transition:border-color .25s,box-shadow .25s}
+#tut .tuHead{display:flex;align-items:center;gap:8px}
+#tut .tuHead .lbl{flex:1}
+#tut .tuN{font-variant-numeric:tabular-nums}
+#tut #tuSkip{font-size:12px;padding:4px 10px;pointer-events:auto}
+#tut .tuT{font-family:var(--f-display);font-size:21px;color:var(--gold);line-height:1.1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#tut .tuKeys{display:inline-flex;gap:3px;flex-wrap:wrap;font-family:var(--f-ui);font-size:13px}
+#tut .tuD{font-size:13.5px;line-height:1.45;color:var(--paper)}
+#tut .tuDots{display:flex;gap:5px;margin-top:2px}
+#tut .tuDots i{height:4px;flex:1;border-radius:2px;background:rgba(255,255,255,.16)}
+#tut .tuDots i.on{background:var(--gold)}
+#tut.ok{border-color:#7dffa8;box-shadow:0 0 0 2px rgba(125,255,168,.35)}
+#tut.ok .tuT{color:#7dffa8}
+@media (max-width:720px){#tut{top:calc(118px + env(safe-area-inset-top,0px))}}
 #rescue .rsTxt{display:flex;flex-direction:column;gap:3px;min-width:0}
 #rescue .rsTxt b{font-family:var(--f-display);font-size:18px;color:var(--gold);font-weight:400}
 #rescue .rsTxt span{font-size:13px;color:var(--paper)}
@@ -417,6 +432,8 @@ button.danger{color:#ff8a8a!important;box-shadow:inset 0 0 0 2px #ff8a8a!importa
 <div id="banner" aria-live="polite"><div class="lbl" id="bEy"></div><div class="bt" id="bT"></div><div class="sub" id="bS"></div></div>
 <div id="fallFx" aria-hidden="true"></div>
 <div id="goldFx" aria-hidden="true"></div>
+<div id="tut" hidden aria-live="polite"><div class="tuHead"><span class="lbl">Tutorial</span><span class="lbl tuN" id="tuN"></span><button class="ghost small" id="tuSkip">Salta il tutorial</button></div>
+  <div class="tuT"><span id="tuT"></span><span class="tuKeys" id="tuK"></span></div><div class="tuD" id="tuD"></div><div class="tuDots" id="tuDots"></div></div>
 <div id="rescue" hidden>
   <div class="rsTxt"><b id="rsT"></b><span id="rsS"></span></div>
   <div class="rsBtns"><button id="rsYes" tabindex="-1"><span class="play" aria-hidden="true"></span>Torna su</button><button class="ghost small" id="rsNo" tabindex="-1">No grazie</button></div>
@@ -456,7 +473,7 @@ button.danger{color:#ff8a8a!important;box-shadow:inset 0 0 0 2px #ff8a8a!importa
 // Il gioco è scritto in italiano; in inglese ogni testo che compare a schermo passa da tr().
 let LANG = (() => {
   try { const v = localStorage.getItem("incatenati-lang"); if (v === "it" || v === "en") return v; } catch (e) {}
-  return /^it\b/i.test(navigator.language || "") ? "it" : "en";
+  return "en";
 })();
 const EN = {
   // zone, passaggi, HUD
@@ -536,7 +553,25 @@ const EN = {
   "Visuale: prima persona": "View: first person", "Visuale: terza persona": "View: third person", "Menu principale": "Main menu", "Esci dalla stanza": "Leave the room",
   "In vetta!": "At the summit!", "Hai attraversato discarica, cantiere, nuvole, orbita, stazione spaziale e nebulosa da solo.": "You crossed the junkyard, building site, clouds, orbit, space station and nebula on your own.",
   "Avete attraversato discarica, cantiere, nuvole, orbita, stazione spaziale e nebulosa senza mollare la catena.": "You crossed the junkyard, building site, clouds, orbit, space station and nebula without letting go of the chain.",
-  "Nuovo miglior tempo!": "New best time!", "Il tuo profilo": "Your profile", "Coppia online": "Online pair", "Incatenati, ognuno dal suo dispositivo: uno crea la stanza, l'altro entra con il codice.": "Chained together, each on their own device: one creates the room, the other joins with the code.",
+  "Nuovo miglior tempo!": "New best time!",
+  "Tutorial": "Tutorial", "Salta il tutorial": "Skip tutorial", "Muoviti": "Move", "Gira la visuale": "Turn the camera", "Tira il compagno": "Pull your partner", "Arriva in vetta": "Reach the summit",
+  "Giocatore 1 usa WASD, Giocatore 2 le frecce.": "Player 1 uses WASD, Player 2 the arrow keys.",
+  "Usa WASD o le frecce per camminare.": "Use WASD or the arrow keys to walk.",
+  "Trascina il joystick in basso a sinistra.": "Drag the joystick in the bottom left.",
+  "Usa la levetta sinistra per camminare.": "Use the left stick to walk.",
+  "Usa Q ed E, oppure trascina con il mouse.": "Use Q and E, or drag with the mouse.",
+  "Trascina il dito sulla parte destra dello schermo.": "Drag your finger on the right side of the screen.",
+  "Usa la levetta destra.": "Use the right stick.",
+  "Giocatore 1 salta con Spazio, Giocatore 2 con Invio. Sali sulla piattaforma successiva.": "Player 1 jumps with Space, Player 2 with Enter. Get onto the next platform.",
+  "Premi Spazio e sali sulla piattaforma successiva.": "Press Space and get onto the next platform.",
+  "Tocca il pulsante Salta e sali sulla piattaforma successiva.": "Tap the Jump button and get onto the next platform.",
+  "Salta e sali sulla piattaforma successiva.": "Jump and get onto the next platform.",
+  "Giocatore 1 tira con F, Giocatore 2 con Shift destro. Se penzoli, tieni premuto Salta per arrampicarti.": "Player 1 pulls with F, Player 2 with Right Shift. If you're dangling, hold Jump to climb.",
+  "Premi F per tirare il compagno verso di te. Se penzoli, tieni premuto Salta per arrampicarti.": "Press F to pull your partner towards you. If you're dangling, hold Jump to climb.",
+  "Tocca il pulsante Tira per tirare il compagno verso di te. Se penzoli, tieni premuto Salta per arrampicarti.": "Tap the Pull button to pull your partner towards you. If you're dangling, hold Jump to climb.",
+  "Tira il compagno verso di te. Se penzoli, tieni premuto Salta per arrampicarti.": "Pull your partner towards you. If you're dangling, hold Jump to climb.",
+  "Salite insieme fino a 500 m. Se cadete, ripartite dall'ultimo checkpoint, e dopo una caduta grossa potete tornare su.": "Climb to 500 m together. If you fall, you restart from the last checkpoint, and after a big fall you can go back up.",
+  "Sali fino a 500 m. All'inizio di ogni zona c'è un checkpoint, e dopo una caduta grossa puoi tornare su.": "Climb to 500 m. Each zone starts with a checkpoint, and after a big fall you can go back up.", "Il tuo profilo": "Your profile", "Coppia online": "Online pair", "Incatenati, ognuno dal suo dispositivo: uno crea la stanza, l'altro entra con il codice.": "Chained together, each on their own device: one creates the room, the other joins with the code.",
   "Fianco a fianco: uno con WASD e Spazio, l'altro con frecce e Invio. Anche con due controller.": "Side by side: one with WASD and Space, the other with the arrows and Enter. Two controllers work too.",
   "1 giocatore · pubblico o privato": "1 player · public or private", "Senza catena, un checkpoint a ogni zona. Gioca da solo, insieme a tutti o in gara con gli amici.": "No chain, one checkpoint per zone. Play alone, with everyone, or race your friends.",
   "Fino a 12 giocatori": "Up to 12 players", "Scegli ›": "Choose ›", "Impostazioni": "Settings", "Miglior tempo": "Best time",
@@ -3011,6 +3046,84 @@ function beginPlay() {
   if (countT <= 0) { countT = 3.2; lastCount = 0; }
   canvas.focus();
 }
+// ---------- Tutorial della prima partita ----------
+// Brevi passi che si completano facendo davvero la cosa (muoversi, girare la visuale, saltare, tirare).
+const TUT_KEY = "incatenati-tutorial";
+let tutDone = false; try { tutDone = localStorage.getItem(TUT_KEY) === "1"; } catch (e) {}
+const tut = { on: false, i: 0, t: 0, okT: 0, steps: [], base: null, yaw0: 0, sig: "" };
+function tutInput() { return usingTouch ? "touch" : padState.kind && performance.now() - padState.used < 30000 ? "pad" : "kb"; }
+function tutSteps() {
+  const chained = mode !== "solo", loc = mode === "local";
+  const locs = () => P.filter(p => p.local && p.active);
+  const st = [
+    { t: "Muoviti",
+      d: { kb: loc ? "Giocatore 1 usa WASD, Giocatore 2 le frecce." : "Usa WASD o le frecce per camminare.", touch: "Trascina il joystick in basso a sinistra.", pad: "Usa la levetta sinistra per camminare." },
+      k: { kb: loc ? ["W", "A", "S", "D", "|", "↑", "←", "↓", "→"] : ["W", "A", "S", "D"], pad: ["ls"] },
+      done: () => locs().some((p, j) => { const b = tut.base[p.i]; return b && Math.hypot(p.pos.x - b.x, p.pos.z - b.z) > 2.5; }) },
+    { t: "Gira la visuale",
+      d: { kb: "Usa Q ed E, oppure trascina con il mouse.", touch: "Trascina il dito sulla parte destra dello schermo.", pad: "Usa la levetta destra." },
+      k: { kb: ["Q", "E"], pad: ["rs"] },
+      done: () => { let d = yaw - tut.yaw0; d = Math.atan2(Math.sin(d), Math.cos(d)); return Math.abs(d) > 0.8; } },
+    { t: "Salta",
+      d: { kb: loc ? "Giocatore 1 salta con Spazio, Giocatore 2 con Invio. Sali sulla piattaforma successiva." : "Premi Spazio e sali sulla piattaforma successiva.", touch: "Tocca il pulsante Salta e sali sulla piattaforma successiva.", pad: "Salta e sali sulla piattaforma successiva." },
+      k: { kb: loc ? ["Spazio", "|", "Invio"] : ["Spazio"], pad: ["a"] },
+      done: () => locs().some(p => !p.grounded && p.vel.y > 3) }
+  ];
+  if (chained) st.push({ t: "Tira il compagno",
+      d: { kb: loc ? "Giocatore 1 tira con F, Giocatore 2 con Shift destro. Se penzoli, tieni premuto Salta per arrampicarti." : "Premi F per tirare il compagno verso di te. Se penzoli, tieni premuto Salta per arrampicarti.",
+           touch: "Tocca il pulsante Tira per tirare il compagno verso di te. Se penzoli, tieni premuto Salta per arrampicarti.", pad: "Tira il compagno verso di te. Se penzoli, tieni premuto Salta per arrampicarti." },
+      k: { kb: loc ? ["F", "|", "Shift dx"] : ["F"], pad: ["x"] },
+      done: () => locs().some(p => p.tugPressed) });
+  st.push({ t: "Arriva in vetta",
+      d: { all: chained ? "Salite insieme fino a 500 m. Se cadete, ripartite dall'ultimo checkpoint, e dopo una caduta grossa potete tornare su." : "Sali fino a 500 m. All'inizio di ogni zona c'è un checkpoint, e dopo una caduta grossa puoi tornare su." },
+      k: { kb: ["G"], pad: ["y"] }, auto: 7 });
+  return st;
+}
+function tutRender() {
+  const s = tut.steps[tut.i]; if (!s) return;
+  const inp = tutInput(), sig = tut.i + inp + (tut.okT > 0 ? "ok" : "");
+  if (sig === tut.sig) return; tut.sig = sig;
+  $("tut").classList.toggle("ok", tut.okT > 0);
+  $("tuN").textContent = `${tut.i + 1}/${tut.steps.length}`;
+  $("tuT").textContent = s.t;
+  $("tuD").textContent = s.d.all || s.d[inp] || s.d.kb;
+  const ks = inp === "touch" ? [] : inp === "pad" ? (s.k.pad || []).map(padKey) : (s.k.kb || []).map(k => k === "|" ? '<span style="opacity:.5;margin:0 3px">·</span>' : `<kbd>${k}</kbd>`);
+  $("tuK").innerHTML = ks.join("");
+  $("tuDots").innerHTML = tut.steps.map((x, j) => `<i class="${j <= tut.i ? "on" : ""}"></i>`).join("");
+}
+function tutStep(i) {
+  tut.i = i; tut.t = 0; tut.okT = 0; tut.sig = "";
+  tut.base = P.map(p => ({ x: p.pos.x, z: p.pos.z })); tut.yaw0 = yaw;
+  tutRender();
+}
+function tutEnd() {
+  tut.on = false; tutDone = true; $("tut").hidden = true;
+  try { localStorage.setItem(TUT_KEY, "1"); } catch (e) {}
+}
+function tutTick(dt) {
+  if (tutDone) return;
+  const show = state === "play" && countT <= 0.2 && !isWon();
+  if (!tut.on) {
+    if (!show) return;
+    tut.on = true; tut.steps = tutSteps(); tutStep(0);
+    hintT = 0.01; // i comandi li spiega il tutorial
+  }
+  $("tut").hidden = !show;
+  if (!show) return;
+  const s = tut.steps[tut.i];
+  if (tut.okT > 0) {
+    tut.okT -= dt;
+    if (tut.okT <= 0) { if (tut.i + 1 >= tut.steps.length) { tutEnd(); return; } tutStep(tut.i + 1); }
+    return;
+  }
+  tut.t += dt;
+  if ((s.auto && tut.t > s.auto) || (s.done && tut.t > 0.4 && s.done()) || tut.t > 16) {
+    tut.okT = s.auto ? 0.01 : 0.7; tut.sig = "";
+    if (!s.auto) sfx(660, 990, 0.14, "triangle", 0.05);
+  }
+  tutRender();
+}
+$("tuSkip").onclick = () => { tutEnd(); canvas.focus(); };
 function countdown(dt) {
   if (countT <= 0) return;
   countT -= dt;
@@ -4996,6 +5109,7 @@ function frame(now) {
   }
   if (room) { sendT -= dt; if (sendT <= 0) { sendT = 1 / 30; sendPresence(); } }
   updateRescue(dt);
+  tutTick(dt);
   try { lifeTick(dt, clock); } catch (e) {}
   try { dragonTick(dt, clock); } catch (e) {}
   autosave(dt);
