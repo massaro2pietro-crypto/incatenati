@@ -5130,7 +5130,7 @@ requestAnimationFrame(frame);
 
 // ---------- Studio copertine (pagina temporanea) ----------
 {
-  const _step = step; step = h => { if (!window.__frozen) _step(h); };
+  const _step = step; step = h => { if (window.__frozen) return; _step(h); const q = window.__pin; if (q) { const p = P[q.i]; p.pos.set(q.x, q.y, q.z); p.vel.set(0, 0, 0); p.grounded = true; } };
   window.__cov = {
     P, platforms, camera, camTarget, scene,
     get yaw() { return yaw; }, set yaw(v) { yaw = v; },
@@ -5138,7 +5138,7 @@ requestAnimationFrame(frame);
     get zoom() { return zoom; }, set zoom(v) { zoom = v; },
     get state() { return state; }, set state(v) { state = v; },
     start() { tutDone = true; setMode("local", 0); resetGame(); beginPlay(); countT = 0; ui.hidden = true; ladder.hidden = true; P.forEach(p => { p.label.visible = false; }); },
-    tick(sec) { let t = last; for (let i = 0; i < sec * 60; i++) { t += 1000 / 60; frame(t); } },
+    tick(sec) { let t = last; for (let i = 0; i < sec * 60; i++) { t += 1000 / 60; frame(t); } last = performance.now(); },
     place(i, pl, dx, dz) { placeOn(P[i], platforms[pl], dx, dz); },
     labels(v) { P.forEach(p => { p.label.visible = v; }); },
     shot(w, h) {
