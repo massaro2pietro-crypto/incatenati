@@ -5138,6 +5138,7 @@ requestAnimationFrame(frame);
     get zoom() { return zoom; }, set zoom(v) { zoom = v; },
     get state() { return state; }, set state(v) { state = v; },
     start() { tutDone = true; setMode("local", 0); resetGame(); beginPlay(); countT = 0; ui.hidden = true; ladder.hidden = true; P.forEach(p => { p.label.visible = false; }); },
+    tick(sec) { let t = last; for (let i = 0; i < sec * 60; i++) { t += 1000 / 60; frame(t); } },
     place(i, pl, dx, dz) { placeOn(P[i], platforms[pl], dx, dz); },
     labels(v) { P.forEach(p => { p.label.visible = v; }); },
     shot(w, h) {
